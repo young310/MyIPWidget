@@ -1,0 +1,5 @@
+MyIPWidget.app/
+swift-app/
+.superpowers/
+*.o
+*.d
