@@ -84,11 +84,44 @@ class IPMonitor: ObservableObject {
     }
 }
 
+// MARK: - IP Label with copy feedback
+
+struct IPLabel: View {
+    let ip: String
+    let isCopied: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(isCopied ? "Copied!" : ip)
+                .font(.system(size: 15, weight: .semibold, design: .monospaced))
+                .foregroundColor(isCopied ? .green : .white)
+            if isCopied {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(.green)
+            }
+        }
+        .onHover { hovering in
+            hovering ? NSCursor.pointingHand.push() : NSCursor.pop()
+        }
+    }
+}
+
 // MARK: - SwiftUI View
 
 struct IPWidgetView: View {
     @ObservedObject var monitor: IPMonitor
     @State private var isHovered = false
+    @State private var copiedIP: String? = nil
+
+    private func copy(_ ip: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(ip, forType: .string)
+        withAnimation(.easeInOut(duration: 0.15)) { copiedIP = ip }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            withAnimation(.easeInOut(duration: 0.15)) { copiedIP = nil }
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -98,7 +131,6 @@ struct IPWidgetView: View {
                     .foregroundColor(.white.opacity(0.4))
                     .kerning(2)
                 Spacer()
-                // drag hint
                 Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
                     .font(.system(size: 8))
                     .foregroundColor(.white.opacity(isHovered ? 0.4 : 0))
@@ -110,9 +142,8 @@ struct IPWidgetView: View {
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(.white.opacity(0.45))
                     .frame(width: 40, alignment: .leading)
-                Text(monitor.localIP)
-                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                    .foregroundColor(.white)
+                IPLabel(ip: monitor.localIP, isCopied: copiedIP == monitor.localIP)
+                    .onTapGesture { copy(monitor.localIP) }
             }
 
             HStack(spacing: 8) {
@@ -120,9 +151,8 @@ struct IPWidgetView: View {
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundColor(.white.opacity(0.45))
                     .frame(width: 40, alignment: .leading)
-                Text(monitor.publicIP)
-                    .font(.system(size: 15, weight: .semibold, design: .monospaced))
-                    .foregroundColor(.white)
+                IPLabel(ip: monitor.publicIP, isCopied: copiedIP == monitor.publicIP)
+                    .onTapGesture { copy(monitor.publicIP) }
             }
 
             Text("\(monitor.interface) · \(monitor.updatedAt)")
@@ -192,7 +222,6 @@ hostingView.frame = window.contentView!.bounds
 hostingView.autoresizingMask = [.width, .height]
 window.contentView = hostingView
 
-// Restore or default position (top-right)
 if let saved = UserDefaults.standard.array(forKey: "widgetOrigin") as? [Double] {
     window.setFrameOrigin(NSPoint(x: saved[0], y: saved[1]))
 } else if let screen = NSScreen.main {
