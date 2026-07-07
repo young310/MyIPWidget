@@ -3,3 +3,4 @@ swift-app/
 .superpowers/
 *.o
 *.d
+.DS_Store
