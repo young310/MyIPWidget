@@ -8,6 +8,7 @@ class IPMonitor: ObservableObject {
     @Published var publicIP: String = "..."
     @Published var interface: String = "..."
     @Published var updatedAt: String = "--:--:--"
+    @Published var isRefreshing: Bool = false
 
     private var timer: Timer?
 
@@ -23,6 +24,17 @@ class IPMonitor: ObservableObject {
         interface = getInterface()
         updatedAt = currentTime()
         fetchPublicIP()
+    }
+
+    /// Manual refresh triggered by tapping the panel. Shows a spinning
+    /// indicator and stops it when the public IP request completes (or
+    /// after a 5s safety net when there is no network).
+    func manualRefresh() {
+        isRefreshing = true
+        refresh()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            self?.isRefreshing = false
+        }
     }
 
     private func getLocalIP() -> String {
@@ -73,7 +85,10 @@ class IPMonitor: ObservableObject {
         URLSession.shared.dataTask(with: url) { [weak self] data, _, _ in
             let ip = data.flatMap { String(data: $0, encoding: .utf8) }?
                 .trimmingCharacters(in: .whitespacesAndNewlines) ?? "N/A"
-            DispatchQueue.main.async { self?.publicIP = ip }
+            DispatchQueue.main.async {
+                self?.publicIP = ip
+                self?.isRefreshing = false
+            }
         }.resume()
     }
 
@@ -107,6 +122,23 @@ struct IPLabel: View {
     }
 }
 
+// MARK: - Refresh indicator
+
+struct SpinningArrow: View {
+    @State private var rotation: Double = 0
+
+    var body: some View {
+        Image(systemName: "arrow.clockwise")
+            .font(.system(size: 8, weight: .semibold))
+            .rotationEffect(.degrees(rotation))
+            .animation(
+                Animation.linear(duration: 0.8).repeatForever(autoreverses: false),
+                value: rotation
+            )
+            .onAppear { rotation = 360 }
+    }
+}
+
 // MARK: - SwiftUI View
 
 struct IPWidgetView: View {
@@ -131,9 +163,14 @@ struct IPWidgetView: View {
                     .foregroundColor(.white.opacity(0.4))
                     .kerning(2)
                 Spacer()
-                Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
-                    .font(.system(size: 8))
-                    .foregroundColor(.white.opacity(isHovered ? 0.4 : 0))
+                if monitor.isRefreshing {
+                    SpinningArrow()
+                        .foregroundColor(.white.opacity(0.5))
+                } else {
+                    Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                        .font(.system(size: 8))
+                        .foregroundColor(.white.opacity(isHovered ? 0.4 : 0))
+                }
             }
             .padding(.bottom, 4)
 
@@ -170,6 +207,7 @@ struct IPWidgetView: View {
                 )
         )
         .shadow(color: .black.opacity(0.4), radius: 8, x: 0, y: 2)
+        .onTapGesture { monitor.manualRefresh() }
         .onHover { hovering in
             withAnimation(.easeInOut(duration: 0.15)) { isHovered = hovering }
             if hovering {

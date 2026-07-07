@@ -8,6 +8,7 @@ A lightweight macOS desktop widget that displays your local and public IP addres
 
 - **Local IP** — detects your active network interface automatically
 - **Public IP** — fetches from `api.ipify.org` every 30 seconds
+- **Tap to refresh** — click anywhere on the panel (except the IP numbers) to refresh instantly; a spinning indicator shows progress. Clicking an IP number still copies it to the clipboard
 - **Draggable** — drag anywhere on screen, position is remembered across restarts
 - **No Dock icon** — runs silently in the background
 - **Hover effect** — subtle highlight and drag cursor on mouse-over
@@ -66,7 +67,8 @@ MyIPWidget/
 | Local IP | `getifaddrs()` syscall, scans `en0 → en1 → utun0` |
 | Public IP | `URLSession` → `api.ipify.org`, async |
 | Position | Saved to `UserDefaults` on every move |
-| Refresh | 30-second `Timer` |
+| Refresh | 30-second `Timer` (silent, no indicator) |
+| Manual refresh | Tap the panel → `manualRefresh()`, shows a spinning `arrow.clockwise` until public IP returns (5s safety net) |
 
 ## License
 
